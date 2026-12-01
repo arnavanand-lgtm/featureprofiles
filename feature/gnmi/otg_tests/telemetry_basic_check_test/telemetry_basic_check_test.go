@@ -53,7 +53,7 @@ const (
 
 var (
 	vendorQueueNo = map[ondatra.Vendor][]int{
-		ondatra.ARISTA:  {16},
+		ondatra.ARISTA:  {16, 11},
 		ondatra.CISCO:   {6},
 		ondatra.JUNIPER: {8},
 		ondatra.NOKIA:   {16, 8},
