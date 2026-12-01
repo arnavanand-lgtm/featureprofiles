@@ -100,6 +100,11 @@ func KillProcess(t *testing.T, dut *ondatra.DUTDevice, daemon Daemon, signal spb
 		t.Fatalf("Daemon %s not defined for vendor %s", daemon, dut.Vendor().String())
 	}
 	pid := system.FindProcessIDByName(t, dut, daemonName)
+	if pid == 0 && dut.Vendor() == ondatra.ARISTA && daemon == OCAGENT {
+		// EOS 4.37.1F+ renamed the OpenConfig/gNMI daemon from Octa to OpenConfig.
+		daemonName = "OpenConfig"
+		pid = system.FindProcessIDByName(t, dut, daemonName)
+	}
 	if pid == 0 {
 		t.Fatalf("process %s not found on device", daemonName)
 	}
