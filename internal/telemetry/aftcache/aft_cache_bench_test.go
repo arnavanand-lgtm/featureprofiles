@@ -168,3 +168,41 @@ func BenchmarkMissingPrefixTracking(b *testing.B) {
 		})
 	}
 }
+
+// sparsePrefixMap returns a prefix map that grew to peak entries and then had
+// all but live entries deleted, as after a mass route withdrawal.
+func sparsePrefixMap(peak, live int) map[string]prefixRecord {
+	m := make(map[string]prefixRecord)
+	for i := 0; i < peak; i++ {
+		// 100.64.0.0/10 (RFC 6598 CGN shared address space), used only as unique keys.
+		m[fmt.Sprintf("100.%d.%d.%d/32", 64+((i>>16)&0x3f), (i>>8)&0xff, i&0xff)] = prefixRecord{nhgID: 10, hasNHG: true, hasStatePrefix: true}
+	}
+	kept := 0
+	for p := range m {
+		if kept < live {
+			kept++
+			continue
+		}
+		delete(m, p)
+	}
+	return m
+}
+
+// BenchmarkCompactPrefixMap measures one compactPrefixMap call on a map that
+// grew to 200k or 2M entries and now holds 1,000. B/op is the size of the
+// compacted map, so it should scale with the 1,000 live entries, not the peak.
+//
+//	go test -run='^$' -bench=CompactPrefixMap -benchmem ./internal/telemetry/aftcache/
+func BenchmarkCompactPrefixMap(b *testing.B) {
+	const live = 1000
+	for _, peak := range []int{200_000, 2_000_000} {
+		m := sparsePrefixMap(peak, live)
+		b.Run(fmt.Sprintf("peak=%d/live=%d", peak, live), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				p := peak
+				benchmarkSink = len(compactPrefixMap(m, &p))
+			}
+		})
+	}
+}
